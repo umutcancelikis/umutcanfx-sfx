@@ -1,0 +1,97 @@
+name: Plugin build (Mac) 2
+# Builds and tests the macOS effect plug-in. The source arrives encrypted for a key that exists only on this
+# machine for the length of the job; results go back encrypted with the session key. Nothing readable is published.
+on:
+  push:
+    branches: [mb-mac-build]
+    paths: ['.github/workflows/mb-mac2.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: mb-mac
+  cancel-in-progress: true
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 170
+    env:
+      OS: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: mb-mac-build
+      - name: Job key
+        run: |
+          set -e
+          umask 077
+          K="$RUNNER_TEMP/k"; mkdir -p "$K"
+          /usr/bin/openssl genrsa -out "$K/key.pem" 3072 2>/dev/null
+          /usr/bin/openssl rsa -in "$K/key.pem" -pubout -out "$K/pub.pem" 2>/dev/null
+          mkdir -p mbk
+          cp "$K/pub.pem" "mbk/pub-$GITHUB_RUN_ID-$OS.pem"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add mbk
+          git commit -q -m "mb: key $GITHUB_RUN_ID $OS"
+          for i in 1 2 3 4 5 6; do git push -q origin HEAD:mb-mac-build && break; git pull -q --rebase origin mb-mac-build || true; sleep 4; done
+          sw_vers; uname -m
+      - name: Build each uploaded source
+        run: |
+          set -u
+          K="$RUNNER_TEMP/k"; seq=1; idle=0
+          push() {
+            for i in 1 2 3 4 5; do
+              git push -q origin HEAD:mb-mac-build && return 0
+              git pull -q --rebase origin mb-mac-build || true
+              sleep 3
+            done
+            return 1
+          }
+          while [ $idle -lt 600 ]; do
+            git fetch -q origin mb-mac-build && git reset -q --hard origin/mb-mac-build || true
+            if [ -f "mbk/stop-$GITHUB_RUN_ID" ]; then echo "stop"; break; fi
+            E="mbk/src-$GITHUB_RUN_ID-$seq.enc"; S="mbk/key-$GITHUB_RUN_ID-$OS-$seq.bin"
+            if [ -f "$E" ] && [ -f "$S" ]; then
+              idle=0
+              W="$RUNNER_TEMP/w$seq"; rm -rf "$W"; mkdir -p "$W"
+              rc=1; KEY=""; IV=""; SUM=""
+              if /usr/bin/openssl rsautl -decrypt -oaep -inkey "$K/key.pem" -in "$S" -out "$K/s.txt" 2>/dev/null; then
+                read KEY IV SUM < "$K/s.txt"
+                if /usr/bin/openssl enc -d -aes-256-cbc -K "$KEY" -iv "$IV" -in "$E" -out "$W/src.tar.xz" 2>/dev/null &&
+                   [ "$(shasum -a 256 "$W/src.tar.xz" | cut -d' ' -f1)" = "$SUM" ] && tar -xJf "$W/src.tar.xz" -C "$W"; then
+                  echo "source $seq ok, building"
+                  bash "$W/mac/build_mac.sh" > "$W/build_out.txt" 2>&1; rc=$?
+                  tail -1 "$W/out/results.txt" 2>/dev/null || true
+                else
+                  echo "source $seq: decrypt or check failed"
+                fi
+              else
+                echo "source $seq: key decrypt failed"
+              fi
+              mkdir -p "$W/res"
+              cp "$W/out/results.txt" "$W/res/" 2>/dev/null || cp "$W/build_out.txt" "$W/res/results.txt" 2>/dev/null || echo "no build (rc $rc)" > "$W/res/results.txt"
+              cp "$W/out/UFXMotionBlur_mac.zip" "$W/res/" 2>/dev/null || true
+              cp "$W/build_out.txt" "$W/res/" 2>/dev/null || true
+              tar -cJf "$W/res.tar.xz" -C "$W/res" .
+              R="mbk/res-$GITHUB_RUN_ID-$OS-$seq"
+              if [ -n "$KEY" ]; then
+                RIV=$(/usr/bin/openssl rand -hex 16)
+                /usr/bin/openssl enc -aes-256-cbc -K "$KEY" -iv "$RIV" -in "$W/res.tar.xz" -out "$R.enc"
+                echo "$RIV $(shasum -a 256 "$W/res.tar.xz" | cut -d' ' -f1) rc=$rc" > "$R.iv"
+              else
+                echo "none none rc=$rc nokey" > "$R.iv"
+              fi
+              git add mbk
+              git commit -q -m "mb: result $OS $seq"
+              push || echo "push failed"
+              rm -rf "$W" "$K/s.txt"
+              seq=$((seq + 1))
+            else
+              idle=$((idle + 1)); sleep 15
+            fi
+          done
