@@ -1,4 +1,4 @@
-# Mac build, 6 Dec 2026 (1)
+# Mac build, 7 Dec 2026 (glow 1)
 name: Plugin build (Mac) 2
 # Builds and tests the macOS effect plug-in. The source arrives encrypted for a key that exists only on this
 # machine for the length of the job; results go back encrypted with the session key. Nothing readable is published.
