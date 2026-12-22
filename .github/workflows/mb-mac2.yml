@@ -1,4 +1,4 @@
-# Mac build, 22 Dec 2026 (five plug-ins 1.0.0), UFX Ripple 2
+# Mac build, 22 Dec 2026 (five plug-ins 1.0.0), UFX Ripple 2 (again, no Apple-chip machine was free)
 name: Plugin build (Mac) 2
 # Builds and tests the macOS effect plug-in. The source arrives encrypted for a key that exists only on this
 # machine for the length of the job; results go back encrypted with the session key. Nothing readable is published.
