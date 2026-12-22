@@ -1,4 +1,4 @@
-# Mac build, 22 Dec 2026 (five plug-ins 1.0.0), UFX Ripple 2 (again, no Apple-chip machine was free)
+# Mac build, 22 Dec 2026 (five plug-ins 1.0.0), UFX Ripple 3
 name: Plugin build (Mac) 2
 # Builds and tests the macOS effect plug-in. The source arrives encrypted for a key that exists only on this
 # machine for the length of the job; results go back encrypted with the session key. Nothing readable is published.
@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-14, macos-26]
+        os: [macos-15, macos-14, macos-26, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 170
     env:
