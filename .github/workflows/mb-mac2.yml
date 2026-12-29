@@ -1,4 +1,4 @@
-# Mac build, 22 Dec 2026 (five plug-ins 1.0.0), UFX Ripple 3
+# Mac build, 30 Dec 2026 (UFX Transitions 1.0.0)
 name: Plugin build (Mac) 2
 # Builds and tests the macOS effect plug-in. The source arrives encrypted for a key that exists only on this
 # machine for the length of the job; results go back encrypted with the session key. Nothing readable is published.
@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-14, macos-26, macos-15-intel]
+        os: [macos-15, macos-14, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 170
     env:
@@ -53,7 +53,7 @@ jobs:
             done
             return 1
           }
-          while [ $idle -lt 600 ]; do
+          while [ $idle -lt 240 ]; do
             git fetch -q origin mb-mac-build && git reset -q --hard origin/mb-mac-build || true
             if [ -f "mbk/stop-$GITHUB_RUN_ID" ]; then echo "stop"; break; fi
             E="mbk/src-$GITHUB_RUN_ID-$seq.enc"; S="mbk/key-$GITHUB_RUN_ID-$OS-$seq.bin"
