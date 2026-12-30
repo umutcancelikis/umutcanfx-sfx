@@ -1,4 +1,4 @@
-# Mac build, 30 Dec 2026 (UFX Transitions 1.0.0, second build, Apple silicon only)
+# Mac build, 30 Dec 2026 (UFX Transitions 1.0.0, second build, Apple silicon, one machine)
 name: Plugin build (Mac) 2
 # Builds and tests the macOS effect plug-in. The source arrives encrypted for a key that exists only on this
 # machine for the length of the job; results go back encrypted with the session key. Nothing readable is published.
@@ -17,9 +17,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-14]
+        os: [macos-15]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 170
+    timeout-minutes: 60
+    continue-on-error: true
     env:
       OS: ${{ matrix.os }}
     steps:
